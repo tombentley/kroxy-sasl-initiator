@@ -3,8 +3,8 @@
 A standalone [Kroxylicious](https://kroxylicious.io) filter plugin that authenticates the proxy to an
 upstream Apache Kafka broker using SASL.
 
-The first release supports `PLAIN`, `SCRAM-SHA-256`, `SCRAM-SHA-512` and `OAUTHBEARER`, fixed and
-subject-derived identities, a PKCS12 credential store with a management CLI, KIP-368
+The first release (`0.1.0`) supports `PLAIN`, `SCRAM-SHA-256`, `SCRAM-SHA-512` and `OAUTHBEARER`,
+fixed and subject-derived identities, a PKCS12 credential store with a management CLI, KIP-368
 reauthentication, bounded metrics and structured logs. It targets Kroxylicious `0.26.0`, Kafka
 clients `4.3.2`, Kafka brokers `4.0+` and Java 21.
 
@@ -19,6 +19,8 @@ clients `4.3.2`, Kafka brokers `4.0+` and Java 21.
 * [Migration from the test-only `SaslPlainInitiation`](docs/migration.md)
 * [Packaged proxy system tests](docs/system-tests.md)
 * [Example YAML files](docs/examples/)
+* [Changelog](CHANGELOG.md)
+* [Release checklist](RELEASE-CHECKLIST.md)
 
 ## Requirements
 
@@ -36,9 +38,10 @@ clients `4.3.2`, Kafka brokers `4.0+` and Java 21.
 | `kroxylicious-sasl-initiation-credential-tool` | CLI for creating and maintaining initiation credentials. |
 | `kroxylicious-sasl-initiation-integration-tests` | Integration tests against real Kafka brokers. |
 | `kroxylicious-sasl-initiation-system-tests` | Black-box tests of the packaged proxy, Docker Kafka and the CLI. |
+| `kroxylicious-sasl-initiation-dist` | Release ZIP with the plugin classpath, CLI launcher, examples and documentation. |
 
 The parent project is `kroxylicious-sasl-initiation-parent`
-(`io.github.tombentley.kroxylicious.sasl:0.1.0-SNAPSHOT`). The Kroxylicious parent POM is
+(`io.github.tombentley.kroxylicious.sasl:0.1.0`). The Kroxylicious parent POM is
 deliberately not used, so the build is self-contained.
 
 ## Maven Central
@@ -66,6 +69,52 @@ the Kroxylicious runtime supplies them.
 See [.github/README.md](.github/README.md) for the one-time publishing setup and the release
 workflow.
 
+## Release distribution
+
+The release build also produces a self-contained ZIP bundle, which is the recommended way to install
+the plugin into an existing Kroxylicious distribution:
+
+```text
+kroxylicious-sasl-initiation-dist/target/sasl-initiation-0.1.0.zip
+```
+
+Unpacked, it contains:
+
+```text
+sasl-initiation-0.1.0/
+├── classpath-plugins/sasl-initiation/
+│   ├── kroxylicious-sasl-initiation-0.1.0.jar
+│   └── kroxylicious-sasl-initiation-credentials-0.1.0.jar
+├── bin/
+│   ├── sasl-initiation-credential-tool
+│   └── sasl-initiation-credential-tool-0.1.0-all.jar
+├── examples/
+│   └── *.yaml
+├── README.md
+└── LICENSE
+```
+
+Install it into a Kroxylicious 0.26.0 distribution:
+
+```shell
+unzip sasl-initiation-0.1.0.zip
+mkdir -p "$KROXYLICIOUS_HOME/classpath-plugins"
+cp -R sasl-initiation-0.1.0/classpath-plugins/sasl-initiation "$KROXYLICIOUS_HOME/classpath-plugins/"
+cp sasl-initiation-0.1.0/bin/* "$KROXYLICIOUS_HOME/bin/"
+cp -R sasl-initiation-0.1.0/examples "$KROXYLICIOUS_HOME/"
+"$KROXYLICIOUS_HOME/bin/sasl-initiation-credential-tool" --help
+```
+
+The launcher uses the Kroxylicious distribution's `libs/` directory for the Kroxylicious, Jackson
+and SLF4J runtime. When the bundle is unpacked somewhere else, set `KROXYLICIOUS_HOME` to the
+distribution root, or set `SASL_INITIATION_CLI_CLASSPATH` to an explicit classpath. The shaded CLI
+JAR bundles only the credential tool, the credentials module and picocli; Kroxylicious, Kafka,
+Jackson, SLF4J and Micrometer are never shaded into it.
+
+The `classpath-plugins/sasl-initiation` directory contains only the filter and credentials JARs.
+Both are built without bundled Kroxylicious or Kafka classes, and the filter JAR declares the
+`io.kroxylicious.proxy.filter.FilterFactory` service entry that the proxy discovers at startup.
+
 ## Quick start
 
 ### 1. Get the CLI
@@ -79,7 +128,7 @@ mvn -q -pl kroxylicious-sasl-initiation-credential-tool \
   dependency:build-classpath -Dmdep.outputFile=target/cli-classpath.txt
 
 sasl-initiation-credential-tool() {
-  java -cp "kroxylicious-sasl-initiation-credential-tool/target/kroxylicious-sasl-initiation-credential-tool-0.1.0-SNAPSHOT-all.jar:$(cat kroxylicious-sasl-initiation-credential-tool/target/cli-classpath.txt)" \
+  java -cp "kroxylicious-sasl-initiation-credential-tool/target/kroxylicious-sasl-initiation-credential-tool-0.1.0-all.jar:$(cat kroxylicious-sasl-initiation-credential-tool/target/cli-classpath.txt)" \
     io.github.tombentley.kroxylicious.filter.sasl.initiation.cli.SaslInitiationCredentialTool "$@"
 }
 ```
@@ -220,7 +269,9 @@ mvn verify
 ```
 
 This compiles all modules, runs unit tests (`*Test` via Surefire), runs integration tests (`*IT` via
-Failsafe), and checks formatting, import order, license headers and Checkstyle rules.
+Failsafe), checks formatting, import order, license headers and Checkstyle rules, verifies that the
+filter JAR has the plugin service entry and no bundled runtime classes, and builds the release ZIP in
+`kroxylicious-sasl-initiation-dist/target/`.
 
 Static analysis is opt-in because it is slower:
 
@@ -230,6 +281,15 @@ mvn -Pspotbugs verify
 
 The `spotbugs` profile runs SpotBugs at maximum effort with the low threshold and fails the build on
 any finding in production classes. CI runs this profile as well.
+
+Dependency analysis is also available as a profile:
+
+```shell
+mvn -Pdependency-analysis verify
+```
+
+It ignores runtime and test-only declarations that the Kroxylicious distribution or test harness
+supplies, and fails on compile-scope or provided-scope dependency problems.
 
 Formatting and license checks are validation-only by default. To apply the fixes locally:
 

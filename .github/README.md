@@ -2,8 +2,10 @@
 
 This repository publishes the parent POM, `kroxylicious-sasl-initiation-credentials`, the
 `kroxylicious-sasl-initiation` filter plugin, and the `kroxylicious-sasl-initiation-credential-tool`
-to Maven Central. The `kroxylicious-sasl-initiation-integration-tests` module is test-only and is
-never deployed.
+to Maven Central. It also builds the `sasl-initiation-<version>.zip` bundle in
+`kroxylicious-sasl-initiation-dist`, which is attached to the GitHub release. The
+`kroxylicious-sasl-initiation-integration-tests` and `kroxylicious-sasl-initiation-system-tests`
+modules are test-only and are never deployed.
 
 ## One-time setup
 
@@ -46,7 +48,8 @@ never deployed.
   Central Portal snapshot repository. It is a no-op when the version is not a snapshot.
 - **release.yaml** — manual: **Actions → Release → Run workflow**. It takes `release-version` and
   `next-version` inputs, then sets the release version, builds/signs/publishes it to Central, tags
-  it, creates a GitHub release, sets the next `-SNAPSHOT` version, and pushes everything.
+  it, creates a GitHub release (including the `sasl-initiation-<version>.zip` bundle), sets the next
+  `-SNAPSHOT` version, and pushes everything.
 - **dco.yaml** — on every pull request, checks that every non-merge commit has a `Signed-off-by`
   trailer matching the commit author or committer. To make sign-off mandatory, add the
   **Check commit sign-offs** job as a required status check under **Settings → Branches** for
@@ -60,6 +63,9 @@ Create signed-off commits with `git commit --signoff`; to sign off an existing b
 `git config format.signOff true`. Dependabot commits are exempt.
 
 ## First release
+
+See [`RELEASE-CHECKLIST.md`](../RELEASE-CHECKLIST.md) for the full pre-release verification, including
+the Docker-backed system tests and the packaged-distribution smoke check.
 
 1. Make sure the working tree is clean and `main` is up to date.
 2. Run the **Release** workflow with, for example:

@@ -45,7 +45,7 @@ jobs:
           cache: maven
 
       - name: Build and test
-        run: mvn --batch-mode --no-transfer-progress -Pci,spotbugs verify
+        run: mvn --batch-mode --no-transfer-progress -Pci,spotbugs,dependency-analysis verify
 
   integration-docker:
     name: Docker integration tests

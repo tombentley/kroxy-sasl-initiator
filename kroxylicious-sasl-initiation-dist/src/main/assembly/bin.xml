@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Copyright Kroxylicious Authors.
+
+    Licensed under the Apache Software License version 2.0, available at http://www.apache.org/licenses/LICENSE-2.0
+
+-->
+<assembly xmlns="http://maven.apache.org/ASSEMBLY/2.2.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/ASSEMBLY/2.2.0 https://maven.apache.org/xsd/assembly-2.2.0.xsd">
+    <id>bin</id>
+    <formats>
+        <format>zip</format>
+    </formats>
+    <includeBaseDirectory>true</includeBaseDirectory>
+
+    <dependencySets>
+        <!--
+            Only the plugin jars belong on the proxy classpath. The Kroxylicious runtime supplies the
+            API, Kafka, Jackson, SLF4J and Micrometer classes, so they are deliberately not bundled.
+        -->
+        <dependencySet>
+            <outputDirectory>classpath-plugins/sasl-initiation</outputDirectory>
+            <useProjectArtifact>false</useProjectArtifact>
+            <useTransitiveDependencies>false</useTransitiveDependencies>
+            <includes>
+                <include>io.github.tombentley.kroxylicious.sasl:kroxylicious-sasl-initiation</include>
+                <include>io.github.tombentley.kroxylicious.sasl:kroxylicious-sasl-initiation-credentials</include>
+            </includes>
+            <outputFileNameMapping>${artifact.artifactId}-${artifact.version}.${artifact.extension}</outputFileNameMapping>
+            <fileMode>0644</fileMode>
+        </dependencySet>
+    </dependencySets>
+
+    <fileSets>
+        <fileSet>
+            <directory>${project.basedir}/../docs/examples</directory>
+            <outputDirectory>examples</outputDirectory>
+            <includes>
+                <include>*.yaml</include>
+            </includes>
+            <fileMode>0644</fileMode>
+        </fileSet>
+    </fileSets>
+
+    <files>
+        <!--
+            The shaded CLI jar contains picocli plus the credential tool and the credentials module.
+            Its Kroxylicious, Jackson and SLF4J runtime dependencies are supplied by the surrounding
+            Kroxylicious distribution's libs directory.
+        -->
+        <file>
+            <source>${project.basedir}/../kroxylicious-sasl-initiation-credential-tool/target/kroxylicious-sasl-initiation-credential-tool-${project.version}-all.jar</source>
+            <outputDirectory>bin</outputDirectory>
+            <destName>sasl-initiation-credential-tool-${project.version}-all.jar</destName>
+            <fileMode>0644</fileMode>
+        </file>
+        <file>
+            <source>${project.basedir}/src/main/scripts/sasl-initiation-credential-tool</source>
+            <outputDirectory>bin</outputDirectory>
+            <destName>sasl-initiation-credential-tool</destName>
+            <fileMode>0755</fileMode>
+        </file>
+        <file>
+            <source>${project.basedir}/../README.md</source>
+            <outputDirectory>/</outputDirectory>
+            <destName>README.md</destName>
+            <fileMode>0644</fileMode>
+        </file>
+        <file>
+            <source>${project.basedir}/../LICENSE</source>
+            <outputDirectory>/</outputDirectory>
+            <destName>LICENSE</destName>
+            <fileMode>0644</fileMode>
+        </file>
+    </files>
+</assembly>

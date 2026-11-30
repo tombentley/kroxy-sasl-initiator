@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Copyright Kroxylicious Authors.
+
+    Licensed under the Apache Software License version 2.0, available at http://www.apache.org/licenses/LICENSE-2.0
+
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.tombentley.kroxylicious.sasl</groupId>
+        <artifactId>kroxylicious-sasl-initiation-parent</artifactId>
+        <version>0.1.0</version>
+    </parent>
+
+    <artifactId>kroxylicious-sasl-initiation-dist</artifactId>
+    <packaging>pom</packaging>
+    <name>Kroxylicious SASL Initiation Distribution</name>
+    <description>Installable ZIP bundle for the SASL initiation plugin and credential tool.</description>
+
+    <properties>
+        <!--
+            The ZIP is attached to the GitHub release rather than deployed to Maven Central. It is
+            still installed by `mvn install` for local use.
+        -->
+        <maven.deploy.skip>true</maven.deploy.skip>
+    </properties>
+
+    <dependencies>
+        <!--
+            These dependencies establish reactor build order and are the source of the jars placed on the
+            proxy's classpath-plugins directory. They are not deployed as transitive dependencies of this
+            module because its packaging is a POM.
+        -->
+        <dependency>
+            <groupId>io.github.tombentley.kroxylicious.sasl</groupId>
+            <artifactId>kroxylicious-sasl-initiation</artifactId>
+            <version>${project.version}</version>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.github.tombentley.kroxylicious.sasl</groupId>
+            <artifactId>kroxylicious-sasl-initiation-credentials</artifactId>
+            <version>${project.version}</version>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.github.tombentley.kroxylicious.sasl</groupId>
+            <artifactId>kroxylicious-sasl-initiation-credential-tool</artifactId>
+            <version>${project.version}</version>
+            <scope>runtime</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <!--
+            The bundle is a deployment artifact, not a library. The ZIP root directory is derived from
+            this final name so that it can be unpacked next to a Kroxylicious distribution without
+            clobbering existing files.
+        -->
+        <finalName>sasl-initiation-${project.version}</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-assembly-plugin</artifactId>
+                <version>${maven.assembly-plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>release-bundle</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>single</goal>
+                        </goals>
+                        <configuration>
+                            <descriptors>
+                                <descriptor>${project.basedir}/src/main/assembly/bin.xml</descriptor>
+                            </descriptors>
+                            <!-- Use sasl-initiation-0.1.0.zip rather than a classifier-suffixed name. -->
+                            <appendAssemblyId>false</appendAssemblyId>
+                            <attach>true</attach>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>
