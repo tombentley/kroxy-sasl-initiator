@@ -36,6 +36,15 @@ final class TestCredentials {
     }
 
     /**
+     * A subject-to-broker credential mapping.
+     *
+     * @param subject the lookup key
+     * @param username the broker username
+     * @param password the broker password
+     */
+    record Credential(String subject, String username, String password) {}
+
+    /**
      * Creates a store containing one password credential for the fixed identity.
      *
      * @param directory the test working directory
@@ -55,26 +64,48 @@ final class TestCredentials {
                                   String password,
                                   String storePassword)
             throws IOException, InterruptedException {
+        return create(directory, distribution, storePassword, new Credential(subject, username, password));
+    }
+
+    /**
+     * Creates a store containing one password credential per supplied mapping.
+     *
+     * @param directory the test working directory
+     * @param distribution the prepared Kroxylicious distribution
+     * @param storePassword the PKCS12 store password
+     * @param credentials the subject-to-broker mappings
+     * @return the store paths
+     * @throws IOException if a file cannot be written
+     * @throws InterruptedException if the CLI process is interrupted
+     */
+    static TestCredentials create(Path directory,
+                                  KroxyliciousDistribution distribution,
+                                  String storePassword,
+                                  Credential... credentials)
+            throws IOException, InterruptedException {
         Files.createDirectories(directory);
         Path credentialsDirectory = Files.createTempDirectory(directory, "credentials-");
         Path storeFile = credentialsDirectory.resolve("credentials.p12");
         Path storePasswordFile = credentialsDirectory.resolve("credentials.password");
-        Path brokerPasswordFile = credentialsDirectory.resolve("broker.password");
 
         writeSecret(storePasswordFile, storePassword);
-        writeSecret(brokerPasswordFile, password);
 
         runCli(credentialsDirectory, distribution,
                 "create",
                 "--file", storeFile.toString(),
                 "--store-password-file", storePasswordFile.toString());
-        runCli(credentialsDirectory, distribution,
-                "add-password",
-                "--file", storeFile.toString(),
-                "--subject", subject,
-                "--username", username,
-                "--store-password-file", storePasswordFile.toString(),
-                "--password-file", brokerPasswordFile.toString());
+        for (int index = 0; index < credentials.length; index++) {
+            Credential credential = credentials[index];
+            Path brokerPasswordFile = credentialsDirectory.resolve("broker-" + index + ".password");
+            writeSecret(brokerPasswordFile, credential.password());
+            runCli(credentialsDirectory, distribution,
+                    "add-password",
+                    "--file", storeFile.toString(),
+                    "--subject", credential.subject(),
+                    "--username", credential.username(),
+                    "--store-password-file", storePasswordFile.toString(),
+                    "--password-file", brokerPasswordFile.toString());
+        }
         setOwnerOnly(storeFile);
         return new TestCredentials(storeFile, storePasswordFile);
     }
@@ -147,7 +178,7 @@ final class TestCredentials {
         setOwnerOnly(file);
     }
 
-    private static void setOwnerOnly(Path file) throws IOException {
+    static void setOwnerOnly(Path file) throws IOException {
         try {
             Files.setPosixFilePermissions(file, OWNER_ONLY);
         }

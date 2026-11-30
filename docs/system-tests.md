@@ -25,16 +25,18 @@ From the repository root:
 mvn -Psystem-tests \
   -pl kroxylicious-sasl-initiation-system-tests -am \
   -DskipUTs=true \
+  -Dfailsafe.excludedGroups= \
   verify
 ```
 
-The `-Psystem-tests` profile adds the module to the reactor. Failsafe runs classes matching
-`*SystemIT`. Unit tests in the dependency modules are skipped by `-DskipUTs=true`; remove it to run
-them as well.
+The `-Psystem-tests` profile adds the module to the reactor. The tests are tagged `docker` and are
+excluded from ordinary builds; `-Dfailsafe.excludedGroups=` clears that exclusion. Failsafe runs
+classes matching `*SystemIT`. Unit tests in the dependency modules are skipped by `-DskipUTs=true`;
+remove it to run them as well.
 
 When Docker is unavailable the tests are skipped with a clear assumption failure rather than
 failing the build. The nightly/manual `system-tests` GitHub Actions job runs the same command with
-Docker available.
+Docker available. A manual run can select the Kafka broker image tag with the `kafka-version` input.
 
 ## What the harness does
 
@@ -48,18 +50,51 @@ For each test run the harness:
    `target/kroxylicious/classpath-plugins/sasl-initiation/`.
 3. Starts a single-node KRaft Kafka container from `apache/kafka:4.3.2` with:
    * a `SASL_PLAINTEXT` listener exposed to the host;
-   * a `PLAIN` user and a `SCRAM-SHA-256` user;
+   * the PLAIN users needed by the fixed and per-user scenarios;
+   * SCRAM-SHA-256 users added after startup;
+   * `connections.max.reauth.ms=5000` so the reauthentication scenario runs against a short session lifetime;
    * PLAINTEXT inter-broker and controller listeners.
 4. Creates a PKCS12 store with the packaged CLI and writes the store password to a `passwordFile`.
-5. Writes a proxy YAML file containing a `SaslInitiation` `filterDefinitions` entry, a cluster
-   definition pointing at the Kafka container, a virtual cluster and a management endpoint, then
-   starts `bin/kroxylicious-start.sh --config <file>`.
+5. Writes a proxy YAML file containing the `SaslInitiation` filter definition, optional
+   `SaslTermination` and TLS gateway configuration, a cluster definition pointing at the Kafka
+   container, a virtual cluster and a management endpoint, then starts
+   `bin/kroxylicious-start.sh --config <file>`.
 6. Waits for the proxy bootstrap port, creates a topic, produces and consumes through the proxy,
    stops the proxy and captures stdout/stderr.
 
 The test methods cover fixed identity with `PLAIN`, fixed identity with `SCRAM-SHA-256`, producing
 and consuming multiple records, and log hygiene. The log-hygiene test asserts that the broker
 passwords and the credential-store password never appear in the proxy stdout/stderr.
+
+## Coverage
+
+The packaged-proxy suite covers the operational deployment modes that can be exercised with one
+Kafka container and the released distribution:
+
+| Scenario | Client authentication | Upstream initiation | What is asserted |
+| --- | --- | --- | --- |
+| Shared identity | anonymous | `PLAIN` | Produce and consume; secrets absent from logs |
+| Shared identity | anonymous | `SCRAM-SHA-256` | Produce and consume; secrets absent from logs |
+| Per-user identity | `SaslTermination` SCRAM, two users | `PLAIN` per user, mapped usernames | Both users produce and consume through one proxy |
+| Per-user identity | `SaslTermination` SCRAM | `SCRAM-SHA-256`, mapped username | Produce and consume |
+| mTLS subject | mutual TLS with test certificates | `SCRAM-SHA-256` | TLS gateway and SAN-derived subject; produce and consume |
+| KIP-368 reauthentication | anonymous | `SCRAM-SHA-256` | Client stays active across more than two 5-second broker session windows with no client-visible errors; proxy logs show reauthentication |
+| Wrong upstream credential | anonymous | `PLAIN` | Generic `UNKNOWN_SERVER_ERROR`, connection close, no broker error text or secret in the client or logs |
+| Unsupported upstream mechanism | anonymous | `SCRAM-SHA-512` against a broker that does not enable it | Generic `UNKNOWN_SERVER_ERROR`, connection close, no broker error text or secret in the client or logs |
+| Client SASL passthrough | client SASL reaching the initiator | any | `UNSUPPORTED_SASL_MECHANISM` and connection close, with no secret in the logs |
+
+The Kafka broker advertises `connections.max.reauth.ms=5000` so the reauthentication scenario is
+exercised with a realistic short session lifetime.
+
+### OAUTHBEARER follow-up
+
+A black-box OAUTHBEARER fixed/subject scenario is not part of this suite yet. It requires an OAuth
+container that is reachable from both the host-run proxy (for token retrieval) and the Kafka
+container (for JWT/JWKS validation), plus an `OAUTHBEARER` listener alongside the password
+listeners. The in-VM Docker integration test `SaslOauthBearerInitiationIT` covers the same filter
+behaviour, including fixed and per-subject client credentials and expected-subject verification.
+Add the black-box variant when the harness has a shared container network and a broker listener
+configured for OAUTHBEARER.
 
 ## Pointing the tests at a different Kafka version
 
@@ -70,6 +105,7 @@ image tag without changing the client dependency:
 mvn -Psystem-tests \
   -pl kroxylicious-sasl-initiation-system-tests -am \
   -DskipUTs=true \
+  -Dfailsafe.excludedGroups= \
   -Dkafka.container.version=4.3.1 \
   verify
 ```
@@ -80,6 +116,7 @@ Or supply a complete image reference, for example to use a mirrored registry:
 mvn -Psystem-tests \
   -pl kroxylicious-sasl-initiation-system-tests -am \
   -DskipUTs=true \
+  -Dfailsafe.excludedGroups= \
   -Dkafka.container.image=registry.example.com/apache/kafka:4.3.2 \
   verify
 ```
@@ -95,6 +132,7 @@ Set `kroxylicious.distribution` to an unpacked distribution directory or to a `t
 mvn -Psystem-tests \
   -pl kroxylicious-sasl-initiation-system-tests -am \
   -DskipUTs=true \
+  -Dfailsafe.excludedGroups= \
   -Dkroxylicious.distribution=/opt/kroxylicious-app-0.26.0-bin.tar.gz \
   verify
 ```

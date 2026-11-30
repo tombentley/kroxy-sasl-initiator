@@ -42,26 +42,21 @@ final class PackagedProxy implements AutoCloseable {
      *
      * @param distribution the prepared distribution
      * @param directory the working directory for the config and logs
-     * @param mechanism the broker-facing SASL mechanism
-     * @param subject the fixed credential subject
-     * @param credentials the credential store
+     * @param configuration the proxy configuration
      * @param upstreamBootstrapServers the Kafka broker bootstrap address
      * @return the running proxy
      * @throws IOException if the config or process cannot be created
      */
     static PackagedProxy start(KroxyliciousDistribution distribution,
                                Path directory,
-                               String mechanism,
-                               String subject,
-                               TestCredentials credentials,
+                               ProxyConfiguration configuration,
                                String upstreamBootstrapServers)
             throws IOException {
         Files.createDirectories(directory);
         Path proxyDirectory = Files.createTempDirectory(directory, "proxy-");
         int port = freePort();
         Path config = proxyDirectory.resolve("proxy.yaml");
-        Files.writeString(config, configuration(mechanism, subject, credentials, upstreamBootstrapServers, port),
-                StandardCharsets.UTF_8);
+        Files.writeString(config, configuration.toYaml(port, upstreamBootstrapServers), StandardCharsets.UTF_8);
 
         Path logging = proxyDirectory.resolve("log4j2-system-test.yaml");
         Files.writeString(logging, loggingConfiguration(), StandardCharsets.UTF_8);
@@ -88,6 +83,15 @@ final class PackagedProxy implements AutoCloseable {
             proxy.close();
             throw e;
         }
+    }
+
+    /**
+     * Returns the proxy bootstrap port.
+     *
+     * @return the port
+     */
+    int port() {
+        return port;
     }
 
     /**
@@ -165,46 +169,6 @@ final class PackagedProxy implements AutoCloseable {
         try (ServerSocket socket = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
             return socket.getLocalPort();
         }
-    }
-
-    private static String configuration(String mechanism,
-                                        String subject,
-                                        TestCredentials credentials,
-                                        String upstreamBootstrapServers,
-                                        int port) {
-        return """
-                management:
-                  endpoints:
-                    prometheus: {}
-                filterDefinitions:
-                  - name: sasl-initiation
-                    type: SaslInitiation
-                    config:
-                      mechanism: %s
-                      identity:
-                        mode: fixed
-                        key: %s
-                      keyStore:
-                        file: %s
-                        filePassword:
-                          passwordFile: %s
-                clusterDefinitions:
-                  - name: kafka
-                    bootstrapServers: %s
-                virtualClusters:
-                  - name: demo
-                    target:
-                      cluster: kafka
-                    filters:
-                      - sasl-initiation
-                    gateways:
-                      - name: default
-                        portIdentifiesNode:
-                          bootstrapAddress: localhost:%d
-                    logNetwork: false
-                    logFrames: false
-                """.formatted(mechanism, subject, credentials.storeFile(), credentials.storePasswordFile(),
-                upstreamBootstrapServers, port);
     }
 
     private static String loggingConfiguration() {

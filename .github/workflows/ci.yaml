@@ -15,6 +15,11 @@ on:
     # Kroxylicious release distribution, so they do not run on every push.
     - cron: '0 3 * * *'
   workflow_dispatch:
+    inputs:
+      kafka-version:
+        description: Kafka broker image tag used by the packaged-proxy system tests
+        required: false
+        default: '4.3.2'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -74,7 +79,7 @@ jobs:
     name: Packaged proxy system tests
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -89,6 +94,8 @@ jobs:
       - name: Show Docker version
         run: docker version
 
+      # The system tests are tagged "docker" and are excluded from ordinary builds. Clearing
+      # failsafe.excludedGroups is what makes the packaged-proxy suite run here.
       - name: Run packaged proxy system tests
         run: >-
           mvn --batch-mode --no-transfer-progress
@@ -96,5 +103,6 @@ jobs:
           -DskipUTs=true
           -DskipITs=false
           -Dfailsafe.excludedGroups=
+          -Dkafka.container.version=${{ github.event.inputs['kafka-version'] || '4.3.2' }}
           -pl kroxylicious-sasl-initiation-system-tests -am
           verify

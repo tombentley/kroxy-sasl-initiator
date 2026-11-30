@@ -7,6 +7,8 @@
 package io.github.tombentley.kroxylicious.filter.sasl.initiation.system;
 
 import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
@@ -18,9 +20,9 @@ import com.github.dockerjava.api.command.InspectContainerResponse;
 /**
  * A single-node KRaft Kafka broker with a SASL_PLAINTEXT listener.
  * <p>
- * The broker accepts both {@code PLAIN} and {@code SCRAM-SHA-256} on the same listener. The PLAIN user is configured
- * through the listener JAAS configuration; the SCRAM user is added to the metadata log after the broker starts. The
- * inter-broker and controller listeners use PLAINTEXT so that the test configuration remains small.
+ * The broker accepts both {@code PLAIN} and {@code SCRAM-SHA-256} on the same listener. The PLAIN users are
+ * configured through the listener JAAS configuration; SCRAM users are added to the metadata log after the broker
+ * starts. The inter-broker and controller listeners use PLAINTEXT so that the test configuration remains small.
  * </p>
  */
 final class SaslKafkaContainer extends GenericContainer<SaslKafkaContainer> {
@@ -37,8 +39,28 @@ final class SaslKafkaContainer extends GenericContainer<SaslKafkaContainer> {
     private static final String STARTER_SCRIPT = "/tmp/sasl-initiation-kafka-start.sh";
     private static final String JAAS_FILE = "/etc/kafka/docker/kafka_server_jaas.conf";
 
+    private final Map<String, String> plainUsers;
+
     SaslKafkaContainer(DockerImageName dockerImageName) {
+        this(dockerImageName, Map.of(), null);
+    }
+
+    /**
+     * Creates a broker with additional PLAIN users and, optionally, a short KIP-368 session lifetime.
+     *
+     * @param dockerImageName the broker image
+     * @param additionalPlainUsers PLAIN users in addition to {@link #PLAIN_USER}
+     * @param reauthLifetime the broker {@code connections.max.reauth.ms}, or {@code null} to use the broker default
+     */
+    SaslKafkaContainer(DockerImageName dockerImageName,
+                       Map<String, String> additionalPlainUsers,
+                       Duration reauthLifetime) {
         super(dockerImageName);
+
+        Map<String, String> users = new LinkedHashMap<>();
+        users.put(PLAIN_USER, PLAIN_PASSWORD);
+        users.putAll(additionalPlainUsers);
+        this.plainUsers = Map.copyOf(users);
 
         withExposedPorts(SASL_PORT);
         withEnv("CLUSTER_ID", CLUSTER_ID);
@@ -57,9 +79,7 @@ final class SaslKafkaContainer extends GenericContainer<SaslKafkaContainer> {
 
         // Kafka's docker wrapper maps double underscores back to a single underscore in the property name.
         // This variable therefore becomes listener.name.sasl_plaintext.plain.sasl.jaas.config.
-        withEnv("KAFKA_LISTENER_NAME_SASL__PLAINTEXT_PLAIN_SASL_JAAS_CONFIG",
-                "org.apache.kafka.common.security.plain.PlainLoginModule required user_"
-                        + PLAIN_USER + "=\"" + PLAIN_PASSWORD + "\";");
+        withEnv("KAFKA_LISTENER_NAME_SASL__PLAINTEXT_PLAIN_SASL_JAAS_CONFIG", plainJaasConfiguration(users));
 
         // ScramLoginModule's static initializer registers the SCRAM SASL server provider. Without a JAAS
         // context that references it, Kafka cannot create a ScramSaslServer and closes the connection during
@@ -69,8 +89,12 @@ final class SaslKafkaContainer extends GenericContainer<SaslKafkaContainer> {
 
         // The official image requires KAFKA_OPTS when a SASL listener is advertised. The listener-specific
         // configuration above is what Kafka actually uses for PLAIN; this file satisfies the image's check and
-        // provides the same user for any code path that falls back to the global KafkaServer section.
+        // provides the same users for any code path that falls back to the global KafkaServer section.
         withEnv("KAFKA_OPTS", "-Djava.security.auth.login.config=" + JAAS_FILE);
+
+        if (reauthLifetime != null) {
+            withEnv("KAFKA_CONNECTIONS_MAX_REAUTH_MS", Long.toString(reauthLifetime.toMillis()));
+        }
 
         withEnv("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "false");
         withEnv("KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR", "1");
@@ -114,31 +138,50 @@ final class SaslKafkaContainer extends GenericContainer<SaslKafkaContainer> {
      * @throws Exception if the credential cannot be added before the timeout
      */
     void createScramUser(String username, String password) throws Exception {
+        createScramUser(username, password, "SCRAM-SHA-256");
+    }
+
+    /**
+     * Adds or replaces a SCRAM credential in the broker metadata.
+     *
+     * @param username the SCRAM username
+     * @param password the SCRAM password
+     * @param mechanism the SCRAM mechanism
+     * @throws Exception if the credential cannot be added before the timeout
+     */
+    void createScramUser(String username, String password, String mechanism) throws Exception {
         Exception lastFailure = null;
         for (int attempt = 0; attempt < 30; attempt++) {
             var result = execInContainer(
                     "/opt/kafka/bin/kafka-configs.sh",
                     "--bootstrap-server", "localhost:" + BROKER_PORT,
                     "--alter",
-                    "--add-config", "SCRAM-SHA-256=[iterations=4096,password=" + password + "]",
+                    "--add-config", mechanism + "=[iterations=4096,password=" + password + "]",
                     "--entity-type", "users",
                     "--entity-name", username);
             if (result.getExitCode() == 0) {
                 return;
             }
             lastFailure = new IllegalStateException(
-                    "Failed to create SCRAM user '" + username + "': "
+                    "Failed to create " + mechanism + " user '" + username + "': "
                             + sanitize(result.getStdout() + result.getStderr(), password));
             Thread.sleep(1_000);
         }
         throw lastFailure;
     }
 
-    private static String jaasConfiguration() {
+    private String jaasConfiguration() {
         return "KafkaServer {\n"
-                + "  org.apache.kafka.common.security.plain.PlainLoginModule required\n"
-                + "  user_" + PLAIN_USER + "=\"" + PLAIN_PASSWORD + "\";\n"
+                + "  " + plainJaasConfiguration(plainUsers) + "\n"
                 + "};\n";
+    }
+
+    private static String plainJaasConfiguration(Map<String, String> users) {
+        StringBuilder configuration = new StringBuilder(
+                "org.apache.kafka.common.security.plain.PlainLoginModule required");
+        users.forEach((username, password) -> configuration
+                .append(" user_").append(username).append("=\"").append(password).append('"'));
+        return configuration.append(';').toString();
     }
 
     private static String sanitize(String text, String secret) {
