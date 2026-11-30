@@ -74,7 +74,7 @@
         <!-- Third-party versions -->
         <junit.version>5.14.4</junit.version>
         <assertj.version>3.27.7</assertj.version>
-        <mockito.version>5.24.0</mockito.version>
+        <mockito.version>5.25.0</mockito.version>
         <log4j.version>2.26.1</log4j.version>
         <micrometer.version>1.17.2</micrometer.version>
         <jackson.version>2.22.4</jackson.version>
