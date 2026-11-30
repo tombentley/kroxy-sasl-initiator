@@ -82,7 +82,7 @@
         <slf4j.version>2.0.20</slf4j.version>
         <spotbugs-annotations.version>4.10.5</spotbugs-annotations.version>
         <netty-leak-detector.version>0.2.2</netty-leak-detector.version>
-        <awaitility.version>4.3.0</awaitility.version>
+        <awaitility.version>4.4.0</awaitility.version>
         <testcontainers.version>2.0.5</testcontainers.version>
         <commons-compress.version>1.28.0</commons-compress.version>
         <failsafe.excludedGroups>docker</failsafe.excludedGroups>
