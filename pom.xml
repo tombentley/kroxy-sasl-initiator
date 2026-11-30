@@ -13,7 +13,7 @@
 
     <groupId>io.github.tombentley.kroxylicious.sasl</groupId>
     <artifactId>kroxylicious-sasl-initiation-parent</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.0</version>
     <packaging>pom</packaging>
 
     <name>Kroxylicious SASL Initiation Parent</name>
@@ -54,6 +54,7 @@
         <module>kroxylicious-sasl-initiation</module>
         <module>kroxylicious-sasl-initiation-credential-tool</module>
         <module>kroxylicious-sasl-initiation-integration-tests</module>
+        <module>kroxylicious-sasl-initiation-dist</module>
     </modules>
 
     <properties>
@@ -93,6 +94,9 @@
         <maven.enforcer.version>3.7.0</maven.enforcer.version>
         <maven.checkstyle.version>3.6.0</maven.checkstyle.version>
         <maven.shade.version>3.6.2</maven.shade.version>
+        <maven.assembly-plugin.version>3.7.1</maven.assembly-plugin.version>
+        <maven.antrun-plugin.version>3.1.0</maven.antrun-plugin.version>
+        <maven.dependency-plugin.version>3.7.0</maven.dependency-plugin.version>
         <maven.source.version>3.4.0</maven.source.version>
         <maven.javadoc.version>3.12.0</maven.javadoc.version>
         <maven.gpg.version>3.2.8</maven.gpg.version>
@@ -698,6 +702,36 @@
                                 <goals>
                                     <goal>check</goal>
                                 </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <id>dependency-analysis</id>
+            <!--
+                Runs Maven's dependency analysis as part of `verify`. Non-compile scopes are ignored because
+                the Kroxylicious runtime and the test harness supply them; compile and provided scopes are
+                still checked strictly.
+            -->
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-dependency-plugin</artifactId>
+                        <version>${maven.dependency-plugin.version}</version>
+                        <executions>
+                            <execution>
+                                <id>analyze-dependencies</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>analyze-only</goal>
+                                </goals>
+                                <configuration>
+                                    <ignoreNonCompile>true</ignoreNonCompile>
+                                    <failOnWarning>true</failOnWarning>
+                                </configuration>
                             </execution>
                         </executions>
                     </plugin>

@@ -14,7 +14,7 @@
     <parent>
         <groupId>io.github.tombentley.kroxylicious.sasl</groupId>
         <artifactId>kroxylicious-sasl-initiation-parent</artifactId>
-        <version>0.1.0-SNAPSHOT</version>
+        <version>0.1.0</version>
     </parent>
 
     <artifactId>kroxylicious-sasl-initiation</artifactId>
@@ -45,6 +45,11 @@
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-annotations</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-core</artifactId>
             <scope>provided</scope>
         </dependency>
         <dependency>
@@ -95,7 +100,17 @@
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
-            <artifactId>junit-jupiter</artifactId>
+            <artifactId>junit-jupiter-api</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-params</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-engine</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
@@ -120,6 +135,16 @@
         </dependency>
         <dependency>
             <groupId>org.apache.logging.log4j</groupId>
+            <artifactId>log4j-api</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.logging.log4j</groupId>
+            <artifactId>log4j-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.logging.log4j</groupId>
             <artifactId>log4j-slf4j2-impl</artifactId>
             <scope>test</scope>
         </dependency>
@@ -134,6 +159,55 @@
                     <!-- Load Mockito as a Java agent rather than relying on dynamic self-attachment. -->
                     <argLine>-javaagent:${settings.localRepository}/org/mockito/mockito-core/${mockito.version}/mockito-core-${mockito.version}.jar</argLine>
                 </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <version>${maven.antrun-plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>verify-filter-jar-contents</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <configuration>
+                            <target>
+                                <property name="filter.jar"
+                                          value="${project.build.directory}/${project.build.finalName}.jar"/>
+                                <available file="${filter.jar}" property="filter.jar.present"/>
+                                <fail unless="filter.jar.present"
+                                      message="The filter JAR was not produced: ${filter.jar}"/>
+
+                                <delete dir="${project.build.directory}/filter-jar-check" quiet="true"/>
+                                <unzip src="${filter.jar}" dest="${project.build.directory}/filter-jar-check"/>
+
+                                <available file="${project.build.directory}/filter-jar-check/META-INF/services/io.kroxylicious.proxy.filter.FilterFactory"
+                                           property="filter.service.present"/>
+                                <fail unless="filter.service.present"
+                                      message="The filter JAR must contain META-INF/services/io.kroxylicious.proxy.filter.FilterFactory"/>
+
+                                <!--
+                                    The plugin must rely on the Kroxylicious runtime and Kafka clients supplied by the
+                                    proxy. A shaded or fat filter JAR would produce duplicate classes and hide version
+                                    skew. This check is intentionally run against the packaged JAR, not the classes
+                                    directory, so it also catches accidental resource copying.
+                                -->
+                                <resourcecount property="bundled.runtime.classes">
+                                    <fileset dir="${project.build.directory}/filter-jar-check"
+                                             includes="io/kroxylicious/**,org/apache/kafka/**,com/fasterxml/jackson/**,org/slf4j/**,io/micrometer/**"/>
+                                </resourcecount>
+                                <condition property="bundled.runtime.classes.present">
+                                    <not>
+                                        <equals arg1="${bundled.runtime.classes}" arg2="0"/>
+                                    </not>
+                                </condition>
+                                <fail if="bundled.runtime.classes.present"
+                                      message="The filter JAR must not bundle Kroxylicious, Kafka, Jackson, SLF4J or Micrometer classes (found ${bundled.runtime.classes})"/>
+                            </target>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>

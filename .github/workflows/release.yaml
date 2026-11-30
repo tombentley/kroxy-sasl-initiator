@@ -103,3 +103,5 @@ jobs:
             --title "${{ inputs.release-version }}" \
             --generate-notes \
             --target "${{ env.RELEASE_SHA }}"
+          gh release upload "v${{ inputs.release-version }}" \
+            "kroxylicious-sasl-initiation-dist/target/sasl-initiation-${{ inputs.release-version }}.zip"

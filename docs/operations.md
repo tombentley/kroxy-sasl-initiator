@@ -64,7 +64,7 @@ mvn -pl kroxylicious-sasl-initiation-credential-tool -am package
 The shaded jar is:
 
 ```text
-kroxylicious-sasl-initiation-credential-tool/target/kroxylicious-sasl-initiation-credential-tool-0.1.0-SNAPSHOT-all.jar
+kroxylicious-sasl-initiation-credential-tool/target/kroxylicious-sasl-initiation-credential-tool-0.1.0-all.jar
 ```
 
 The shaded jar deliberately does not contain Kroxylicious, Kafka, Jackson or SLF4J. The
@@ -75,7 +75,7 @@ distribution, install the modules and build the runtime classpath:
 mvn -q -DskipTests -DskipITs install
 mvn -q -pl kroxylicious-sasl-initiation-credential-tool \
   dependency:build-classpath -Dmdep.outputFile=target/cli-classpath.txt
-java -cp "kroxylicious-sasl-initiation-credential-tool/target/kroxylicious-sasl-initiation-credential-tool-0.1.0-SNAPSHOT-all.jar:$(cat kroxylicious-sasl-initiation-credential-tool/target/cli-classpath.txt)" \
+java -cp "kroxylicious-sasl-initiation-credential-tool/target/kroxylicious-sasl-initiation-credential-tool-0.1.0-all.jar:$(cat kroxylicious-sasl-initiation-credential-tool/target/cli-classpath.txt)" \
   io.github.tombentley.kroxylicious.filter.sasl.initiation.cli.SaslInitiationCredentialTool --help
 ```
 
