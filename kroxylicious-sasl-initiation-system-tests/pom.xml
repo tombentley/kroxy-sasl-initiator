@@ -63,6 +63,16 @@
             <scope>test</scope>
         </dependency>
 
+        <!--
+            Raw Kafka protocol client for asserting the exact client-visible error and connection close.
+            This is a test-support dependency; the system tests still do not link the production filter classes.
+        -->
+        <dependency>
+            <groupId>io.kroxylicious</groupId>
+            <artifactId>kroxylicious-integration-test-support</artifactId>
+            <scope>test</scope>
+        </dependency>
+
         <!-- Containerised Kafka broker -->
         <dependency>
             <groupId>org.testcontainers</groupId>

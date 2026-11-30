@@ -265,14 +265,17 @@ They are opt-in and skipped by default:
 mvn -Psystem-tests \
   -pl kroxylicious-sasl-initiation-system-tests -am \
   -DskipUTs=true \
+  -Dfailsafe.excludedGroups= \
   verify
 ```
 
 Docker is required. The harness downloads and verifies the pinned Kroxylicious 0.26.0 distribution,
 unpacks it into `target/kroxylicious`, generates a PKCS12 credential store with the CLI, and starts
-the proxy as a subprocess. To use a different Kafka broker version, add
-`-Dkafka.container.version=4.3.1` or `-Dkafka.container.image=...`. See
-[docs/system-tests.md](docs/system-tests.md) for the local distribution and troubleshooting options.
+the proxy as a subprocess. The suite covers fixed identities, per-user subject identities behind
+`SaslTermination`, mTLS, KIP-368 reauthentication, and upstream failure handling. To use a
+different Kafka broker version, add `-Dkafka.container.version=4.3.1` or
+`-Dkafka.container.image=...`. See [docs/system-tests.md](docs/system-tests.md) for the local
+distribution and troubleshooting options.
 
 ## License
 
