@@ -1,0 +1,11 @@
+# Run `pre-commit install` once to enable the hook (https://pre-commit.com).
+# The hook scans staged changes with gitleaks before every commit, so leaked
+# secrets are caught locally instead of by an external scanner after pushing.
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.24.3
+    hooks:
+      - id: gitleaks
+        # gitleaks does not discover .gitleaks.toml on its own; without this
+        # the repo's allowlist would be ignored.
+        args: ["--config", ".gitleaks.toml"]

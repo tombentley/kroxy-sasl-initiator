@@ -1,0 +1,40 @@
+# Gitleaks configuration.
+
+[extend]
+# A config file replaces gitleaks' built-in rule set unless the defaults are
+# explicitly extended, so keep them active.
+useDefault = true
+
+# Per-rule allowlists for known `generic-api-key` false positives. Rule-level
+# allowlists are used instead of the global [allowlist] because they are the
+# only form that supports `condition = "AND"`, so a matching path or line alone
+# cannot suppress unrelated findings.
+[[rules]]
+id = "generic-api-key"
+
+  [[rules.allowlists]]
+  description = "Public expired JWT test fixture in OAuthBearerTestSupport"
+  # The fixture token is split across several source lines, so only its
+  # credential-free JOSE header is reported. Both the path and the declaration
+  # line must match: a real secret elsewhere in this file, or the same line in
+  # another file, is still reported. Both locations are listed because the
+  # fixture predates the package rename from `com` to `io`, and history scans
+  # still report the old path.
+  condition = "AND"
+  paths = [
+    '''kroxylicious-sasl-initiation-integration-tests/src/test/java/com/github/tombentley/kroxylicious/filter/sasl/initiation/it/OAuthBearerTestSupport\.java$''',
+    '''kroxylicious-sasl-initiation-integration-tests/src/test/java/io/github/tombentley/kroxylicious/filter/sasl/initiation/it/OAuthBearerTestSupport\.java$''',
+  ]
+  regexTarget = "line"
+  regexes = [
+    '''LONG_SINCE_EXPIRED_TOKEN = "eyJraWQiOiJkZWZhdWx0IiwidHlwIjoiSldUIiwiYWxnIjoiUlMyNTYifQ\.''',
+  ]
+
+  [[rules.allowlists]]
+  description = "The word 'password' in a docs/operations.md exit-code table row"
+  # "wrong password, duplicate/missing subject" makes the generic-api-key rule
+  # treat "duplicate/missing" as the secret value. Require both this file and
+  # this exact value so a real key in the docs is still reported.
+  condition = "AND"
+  paths = ['''docs/operations\.md$''']
+  regexes = ['''^duplicate/missing$''']
